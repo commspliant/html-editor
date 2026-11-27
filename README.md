@@ -1011,7 +1011,10 @@ make build              # static playground to dist/ (index.html for hosting)
 make build-lib          # library to dist/ (es, cjs, types, CSS)
 make preview            # serve dist/ locally
 make test               # vitest
-make storybook          # Storybook on port 6006
+make storybook          # Storybook on port 6007 (6006 if you change package.json)
+make storybook-smoke    # Crawl all stories (Storybook running; Playwright)
+
+`npm run storybook:verify` runs a static Storybook build. Consumers should import `commspliant-html-editor/styles.css`; Storybook loads `playground/src/styles.css` in preview for global tokens.
 make publish            # library to dist/, then npm publish
 ```
 

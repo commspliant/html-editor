@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { emptyFontMarkState } from '../core/marks'
 import type { CustomImageInsert, CustomParagraphStyle } from '../types'
@@ -464,8 +465,12 @@ const multiPageDocument = Array.from(
 )
 
 export const MultiPageVirtualized: Story = {
-  args: {
-    enableMultiPages: true,
-    defaultPages: multiPageDocument,
+  render: function MultiPageVirtualizedStory() {
+    const [pages, setPages] = useState(multiPageDocument)
+    return (
+      <div style={{ height: '32rem' }}>
+        <Editor enableMultiPages pages={pages} onPagesChange={setPages} />
+      </div>
+    )
   },
 }
