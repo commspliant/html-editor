@@ -75,6 +75,8 @@ export function useEditorDialogState() {
     open: boolean
     tab: LinkDialogTab
     href: string
+    linkText: string
+    selectionCollapsed: boolean
     title: string
     targetBlank: boolean
     textDecorationNone: boolean
@@ -87,6 +89,8 @@ export function useEditorDialogState() {
     open: false,
     tab: 'link',
     href: '',
+    linkText: '',
+    selectionCollapsed: true,
     title: '',
     targetBlank: false,
     textDecorationNone: false,

@@ -79,6 +79,8 @@ type MultiPageVisualSurfaceProps = {
   onMouseUp?: (event: ReactMouseEvent<HTMLDivElement>) => void
   onContextMenu?: (event: ReactMouseEvent<HTMLDivElement>) => void
   pageLayoutEnabled?: boolean
+  /** Controlled mode: parent `pages` prop changed and mounted surfaces were synced. */
+  onPropPagesSynced?: (indices: readonly number[]) => void
 }
 
 type PageRowGeometry = ReturnType<
@@ -287,6 +289,7 @@ export const MultiPageVisualSurface = forwardRef<
     onMouseUp,
     onContextMenu,
     pageLayoutEnabled = true,
+    onPropPagesSynced,
   },
   ref,
 ) {
@@ -531,6 +534,7 @@ export const MultiPageVisualSurface = forwardRef<
     if (lengthChanged) {
       indicesToSync.add(activePageIndex)
     }
+    const propSyncedIndices: number[] = []
     for (const index of indicesToSync) {
       const newlyVisible = !prevVisible.has(index)
       const pageChanged = pages[index] !== prev?.[index]
@@ -538,9 +542,16 @@ export const MultiPageVisualSurface = forwardRef<
       const surface = queryPageSurface(container, index)
       if (surface) {
         const forceBodySync =
-          lengthChanged && (suppressFlush || pageChanged || prev === null)
+          pageChanged ||
+          (lengthChanged && (suppressFlush || pageChanged || prev === null))
         syncSurfaceHtml(index, surface, pages[index] ?? '', { forceBodySync })
+        if (!lengthChanged && pageChanged) {
+          propSyncedIndices.push(index)
+        }
       }
+    }
+    if (propSyncedIndices.length > 0) {
+      onPropPagesSynced?.(propSyncedIndices)
     }
     prevPagesRef.current = pages
     prevVisibleIndicesRef.current = visibleIndices
@@ -557,6 +568,7 @@ export const MultiPageVisualSurface = forwardRef<
     syncSurfaceHtml,
     refreshRulerMetrics,
     visibleIndices,
+    onPropPagesSynced,
   ])
 
   useLayoutEffect(() => {

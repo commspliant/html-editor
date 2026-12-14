@@ -230,6 +230,8 @@ export const es: Messages = {
   linkDialogTabLink: 'Enlace',
   linkDialogTabBookmark: 'Marcador',
   linkDialogHref: 'URL',
+  linkDialogLinkText: 'Texto del enlace',
+  linkDialogErrorInvalidHref: 'Introduzca una URL válida (https://, /ruta o #marcador).',
   linkDialogHoverTitle: 'Título',
   linkDialogTargetBlank: 'Abrir en una pestaña nueva',
   linkDialogTextDecorationNone: 'Sin subrayado',

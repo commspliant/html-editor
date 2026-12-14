@@ -3,7 +3,7 @@ import { ChromePortal } from '../../chrome/ChromeTheme'
 import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap'
 import type { LinkApply, LinkDialogTab } from '../../core/commandTypes'
 import type { BookmarkEntry } from '../../core/bookmark'
-import { defaultLinkAttrs, type LinkHoverMode } from '../../core/link'
+import { defaultLinkAttrs, validateLinkHref, type LinkHoverMode } from '../../core/link'
 import { useT } from '../../i18n/LocaleProvider'
 import { ColorField } from '../format/ColorField'
 import styles from '../format/FontPropertiesDialog.module.css'
@@ -12,6 +12,9 @@ export type LinkDialogProps = {
   open: boolean
   tab: LinkDialogTab
   href: string
+  linkText: string
+  /** When true, OK requires non-empty link text (caret with no selection). */
+  selectionCollapsed: boolean
   title: string
   targetBlank: boolean
   textDecorationNone: boolean
@@ -30,6 +33,8 @@ export function LinkDialog({
   open,
   tab,
   href,
+  linkText,
+  selectionCollapsed,
   title,
   targetBlank,
   textDecorationNone,
@@ -46,11 +51,14 @@ export function LinkDialog({
   const t = useT()
   const titleId = useId()
   const hrefId = useId()
+  const linkTextId = useId()
   const hoverTitleId = useId()
   const bookmarkId = useId()
   const hoverHtmlId = useId()
+  const hrefErrorId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const [draftHref, setDraftHref] = useState(href)
+  const [draftLinkText, setDraftLinkText] = useState(linkText)
   const [draftTitle, setDraftTitle] = useState(title)
   const [draftBlank, setDraftBlank] = useState(targetBlank)
   const [draftNone, setDraftNone] = useState(textDecorationNone)
@@ -58,10 +66,12 @@ export function LinkDialog({
   const [draftHoverColor, setDraftHoverColor] = useState<string | null>(hoverColor)
   const [draftHoverHtml, setDraftHoverHtml] = useState(hoverHtml)
   const [draftBookmark, setDraftBookmark] = useState(selectedBookmarkId)
+  const [submitted, setSubmitted] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setDraftHref(href)
+    setDraftLinkText(linkText)
     setDraftTitle(title)
     setDraftBlank(targetBlank)
     setDraftNone(textDecorationNone)
@@ -69,9 +79,11 @@ export function LinkDialog({
     setDraftHoverColor(hoverColor)
     setDraftHoverHtml(hoverHtml)
     setDraftBookmark(selectedBookmarkId)
+    setSubmitted(false)
   }, [
     open,
     href,
+    linkText,
     title,
     targetBlank,
     textDecorationNone,
@@ -90,6 +102,12 @@ export function LinkDialog({
 
   if (!open) return null
 
+  const trimmedHref = draftHref.trim()
+  const trimmedLinkText = draftLinkText.trim()
+  const hrefInvalid = trimmedHref.length > 0 && !validateLinkHref(trimmedHref)
+  const hrefError =
+    submitted || (trimmedHref.length > 0 && hrefInvalid) ? t('linkDialogErrorInvalidHref') : null
+
   const appearance = () =>
     defaultLinkAttrs({
       title: draftTitle,
@@ -100,10 +118,26 @@ export function LinkDialog({
       hoverHtml: draftHoverHtml,
     })
 
+  const linkTextForApply = () => {
+    if (selectionCollapsed) return trimmedLinkText
+    if (trimmedLinkText) return trimmedLinkText
+    return undefined
+  }
+
+  const canApplyLink =
+    !disabled &&
+    trimmedHref.length > 0 &&
+    !hrefInvalid &&
+    (!selectionCollapsed || trimmedLinkText.length > 0)
+
   const applyLink = () => {
-    const nextHref = draftHref.trim()
-    if (!nextHref || disabled) return
-    onApply({ ...appearance(), href: nextHref })
+    setSubmitted(true)
+    if (!canApplyLink) return
+    onApply({
+      ...appearance(),
+      href: trimmedHref,
+      linkText: linkTextForApply(),
+    })
   }
 
   const applyBookmark = () => {
@@ -158,7 +192,26 @@ export function LinkDialog({
                   className={styles.textInput}
                   value={draftHref}
                   disabled={disabled}
+                  aria-invalid={hrefError ? true : undefined}
+                  aria-describedby={hrefError ? hrefErrorId : undefined}
                   onChange={(event) => setDraftHref(event.target.value)}
+                />
+                {hrefError ? (
+                  <p id={hrefErrorId} className={styles.error}>
+                    {hrefError}
+                  </p>
+                ) : null}
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={linkTextId}>
+                  {t('linkDialogLinkText')}
+                </label>
+                <input
+                  id={linkTextId}
+                  className={styles.textInput}
+                  value={draftLinkText}
+                  disabled={disabled}
+                  onChange={(event) => setDraftLinkText(event.target.value)}
                 />
               </div>
               <div className={styles.field}>
@@ -277,7 +330,7 @@ export function LinkDialog({
           <button
             type="button"
             className={`${styles.action} ${styles.actionPrimary}`}
-            disabled={disabled || !draftHref.trim()}
+            disabled={!canApplyLink}
             onClick={applyLink}
           >
             {t('fontDialogOk')}

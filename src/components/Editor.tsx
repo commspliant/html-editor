@@ -142,7 +142,13 @@ import {
   snapshotSelection,
   type SelectionSnapshot,
 } from '../core/selection'
-import { applyLinkInDocument, defaultLinkAttrs, isLinkActive, queryLinkAtSelection } from '../core/link'
+import {
+  applyLinkInDocument,
+  closestHrefAnchor,
+  defaultLinkAttrs,
+  isLinkActive,
+  queryLinkAtSelection,
+} from '../core/link'
 import { insertBookmarkInDocument, listBookmarks } from '../core/bookmark'
 import {
   applyCommentAnchor,
@@ -1170,9 +1176,12 @@ export function Editor({
   }, [toolbarPositionPersistence, toolbarPosition])
 
   const commitHtml = useCallback(
-    (next: string, options?: { fullReplace?: boolean }) => {
-      const sanitized = sanitizeHtmlRef.current ? sanitizeDocumentHtml(next) : next
-      const transformed = transformHtmlRef.current?.(sanitized) ?? sanitized
+    (next: string, options?: { fullReplace?: boolean; skipTransform?: boolean }) => {
+      const sanitized =
+        sanitizeHtmlRef.current && !options?.skipTransform ? sanitizeDocumentHtml(next) : next
+      const transformed = options?.skipTransform
+        ? sanitized
+        : (transformHtmlRef.current?.(sanitized) ?? sanitized)
       const limited = enableMultiPagesRef.current
         ? joinPagesToHtml(limitDocumentPages(splitPagesFromHtml(transformed)))
         : (limitDocumentPages([transformed])[0] ?? transformed)
@@ -1233,10 +1242,14 @@ export function Editor({
       editedIndex?: number,
       options?: { skipHistory?: boolean },
     ) => {
+      const skipTransform = modeRef.current === 'html' && coalesce
       const storedPages = limitDocumentPages(
         nextPages.map((page) => {
-          const sanitized = sanitizeHtmlRef.current ? sanitizePageHtml(page) : page
-          const transformed = transformHtmlRef.current?.(sanitized) ?? sanitized
+          const sanitized =
+            sanitizeHtmlRef.current && !skipTransform ? sanitizePageHtml(page) : page
+          const transformed = skipTransform
+            ? sanitized
+            : (transformHtmlRef.current?.(sanitized) ?? sanitized)
           return externalizeStorageHtml(transformed)
         }),
       )
@@ -1318,7 +1331,11 @@ export function Editor({
 
   const recordHtml = useCallback(
     (next: string, coalesce: boolean) => {
-      const { stored, stateUpdated } = commitHtml(next, { fullReplace: !coalesce })
+      const skipTransform = modeRef.current === 'html' && coalesce
+      const { stored, stateUpdated } = commitHtml(next, {
+        fullReplace: !coalesce,
+        skipTransform,
+      })
       if (!coalesce && stateUpdated) {
         syncVisualDocumentFromStorage(stored)
       }
@@ -2119,11 +2136,19 @@ export function Editor({
           }
         }
       }
-      if (modeRef.current === 'html' && next === 'visual' && enableMultiPagesRef.current) {
-        if (htmlModeDirtyRef.current) {
-          recordPageHtmlSource(activePageIndexRef.current, htmlModePageHtmlRef.current, true)
+      if (modeRef.current === 'html' && next === 'visual') {
+        if (enableMultiPagesRef.current) {
+          if (htmlModeDirtyRef.current) {
+            recordPageHtmlSource(activePageIndexRef.current, htmlModePageHtmlRef.current, false)
+          }
+          htmlModeDirtyRef.current = false
+        } else {
+          const raw = htmlAreaRef.current?.value ?? htmlRef.current
+          if (htmlModeDirtyRef.current || raw !== htmlRef.current) {
+            recordHtml(raw, false)
+          }
+          htmlModeDirtyRef.current = false
         }
-        htmlModeDirtyRef.current = false
       }
       setMode(next)
       if (next !== 'visual') {
@@ -2221,7 +2246,7 @@ export function Editor({
         : stored ?? live
 
     selectionRef.current = snapshot
-    root.focus()
+    root.focus({ preventScroll: true })
     const range = rangeToRestore(root, snapshot)
     if (range) {
       const sel = window.getSelection()
@@ -2529,18 +2554,30 @@ export function Editor({
       if (modeRef.current !== 'visual') return
       const root = visualRootRef.current
       if (!root) return
+      const workspace = workspaceRef.current
+      const scrollTop = workspace?.scrollTop ?? 0
+      const scrollLeft = workspace?.scrollLeft ?? 0
       restoreVisualRange(root)
-      setLinkDialog((prev) => ({ ...prev, open: false }))
       if (!applyLinkInDocument(root, draft)) {
         captureSelection()
         refreshMarkState()
         return
       }
+      setLinkDialog((prev) => ({ ...prev, open: false }))
       recordVisualHtmlFromRoot(root, false)
+      if (workspace) {
+        workspace.scrollTop = scrollTop
+        workspace.scrollLeft = scrollLeft
+      }
+      const sel = window.getSelection()
+      const anchor = sel
+        ? closestHrefAnchor(root, sel.anchorNode)
+        : root.querySelector('a[href]')
+      anchor?.scrollIntoView({ block: 'nearest' })
       captureSelection()
       refreshMarkState()
     },
-    [restoreVisualRange, recordVisualHtml, captureSelection, refreshMarkState],
+    [restoreVisualRange, recordVisualHtmlFromRoot, captureSelection, refreshMarkState],
   )
 
   const applyBookmark = useCallback(
@@ -3354,15 +3391,28 @@ export function Editor({
         if (modeRef.current !== 'visual') return
         const root = visualRootRef.current
         if (root) restoreVisualRange(root)
+        captureSelection()
+        const snapshot = selectionRef.current
         const attrs = root ? queryLinkAtSelection(root) : defaultLinkAttrs()
         const bookmarks = root ? listBookmarks(root) : []
         const href = attrs?.href ?? ''
         const fromHash = href.startsWith('#') ? href.slice(1) : ''
         const selectedBookmarkId = bookmarks.some((entry) => entry.id === fromHash) ? fromHash : ''
+        const selectedText =
+          snapshot?.mode === 'visual' && !snapshot.collapsed ? snapshot.text.trim() : ''
+        const selectionCollapsed = !selectedText
+        const editingAnchor =
+          root && snapshot?.mode === 'visual'
+            ? closestHrefAnchor(root, window.getSelection()?.anchorNode ?? null)
+            : null
+        const linkText =
+          selectedText || (editingAnchor?.textContent?.trim() ?? '')
         setLinkDialog({
           open: true,
           tab: tab ?? 'link',
           href,
+          linkText,
+          selectionCollapsed,
           title: attrs?.title ?? '',
           targetBlank: attrs?.targetBlank ?? false,
           textDecorationNone: attrs?.textDecorationNone ?? false,

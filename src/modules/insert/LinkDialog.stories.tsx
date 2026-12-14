@@ -9,6 +9,8 @@ const meta = {
     open: true,
     tab: 'link',
     href: 'https://example.com',
+    linkText: 'Example link',
+    selectionCollapsed: false,
     title: 'Example',
     targetBlank: false,
     textDecorationNone: false,

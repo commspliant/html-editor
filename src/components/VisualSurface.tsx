@@ -20,6 +20,7 @@ import { normalizePageBackgroundLayerInHolder } from '../core/pageBackgroundImag
 import { hasPrintLayout } from '../core/printLayout'
 import { stripPageAtRuleFromHtml } from '../core/pageAtRule'
 import type { HydrateEmbeddedImages } from '../core/documentEquality'
+import { normalizeBlogVisualBlocks, preferParagraphSeparatorOnFocus } from '../core/blogVisualBlocks'
 import { syncVisualBodyHtml } from '../core/visualBodySync'
 import { handleContentEditableDrop, handleContentEditablePaste } from '../core/pasteHtml'
 import type { RulerUnit } from '../core/rulerUnits'
@@ -169,7 +170,10 @@ export const VisualSurface = forwardRef<HTMLElement, VisualSurfaceProps>(
         aria-label={t('visualEditorAria')}
         aria-disabled={disabled || undefined}
         data-placeholder={placeholder}
-        onPointerDown={onPointerDown}
+        onPointerDown={(event) => {
+          preferParagraphSeparatorOnFocus(event.currentTarget)
+          onPointerDown?.(event)
+        }}
         onMouseUp={onMouseUp}
         onContextMenu={onContextMenu}
         onPaste={
@@ -189,6 +193,7 @@ export const VisualSurface = forwardRef<HTMLElement, VisualSurfaceProps>(
         onInput={(event) => {
           const surface = event.currentTarget
           skipPropSyncRef.current = true
+          normalizeBlogVisualBlocks(surface)
           if (queryPageShell(surface)) {
             const { absorbedBlocks } = absorbLooseBlocksIntoPageShell(surface)
             onChange(surface.innerHTML)

@@ -230,6 +230,8 @@ export type Messages = {
   linkDialogTabLink: string
   linkDialogTabBookmark: string
   linkDialogHref: string
+  linkDialogLinkText: string
+  linkDialogErrorInvalidHref: string
   linkDialogHoverTitle: string
   linkDialogTargetBlank: string
   linkDialogTextDecorationNone: string

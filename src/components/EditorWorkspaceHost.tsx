@@ -195,6 +195,7 @@ function EditorWorkspaceHostInner({
   initialStorageHtml,
   defaultPages,
   ingestedPagesProp: _ingestedPagesProp,
+  pagesProp,
   onChange,
   fontFaces,
   enableComments,
@@ -399,6 +400,10 @@ function EditorWorkspaceHostInner({
               preservePageAtRuleInBody(next, extractFontStylesheets(previous).body),
               false,
             )
+          }}
+          onPropPagesSynced={(indices) => {
+            if (pagesProp === undefined) return
+            pageStore.markPagesClean(indices)
           }}
           onBeforeInput={handlers.handleVisualBeforeInput}
           onPointerDown={(event) => {

@@ -105,6 +105,8 @@ export type EditorLinkDialogState = {
   open: boolean
   tab: LinkDialogTab
   href: string
+  linkText: string
+  selectionCollapsed: boolean
   title: string
   targetBlank: boolean
   textDecorationNone: boolean
@@ -560,6 +562,8 @@ export const EditorChrome = memo(function EditorChrome({
           open
           tab={linkDialog.tab}
           href={linkDialog.href}
+          linkText={linkDialog.linkText}
+          selectionCollapsed={linkDialog.selectionCollapsed}
           title={linkDialog.title}
           targetBlank={linkDialog.targetBlank}
           textDecorationNone={linkDialog.textDecorationNone}

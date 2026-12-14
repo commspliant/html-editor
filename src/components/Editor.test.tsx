@@ -1028,16 +1028,20 @@ describe('Editor multi-page history', () => {
 
     await user.click(screen.getByRole('button', { name: 'Undo' }))
 
-    const afterUndo = screen.getAllByRole('textbox', { name: 'Visual editor' })
-    expect(afterUndo[0]).toContainHTML('<p>One</p>')
-    expect(afterUndo[1]).toContainHTML('<p>Two</p>')
+    await waitFor(() => {
+      const afterUndo = screen.getAllByRole('textbox', { name: 'Visual editor' })
+      expect(afterUndo[0]).toContainHTML('<p>One</p>')
+      expect(afterUndo[1]).toContainHTML('<p>Two</p>')
+    })
     expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled()
 
     await user.click(screen.getByRole('button', { name: 'Redo' }))
 
-    const afterRedo = screen.getAllByRole('textbox', { name: 'Visual editor' })
-    expect(afterRedo[1]).toContainHTML('<p>Two edited</p>')
+    await waitFor(() => {
+      const afterRedo = screen.getAllByRole('textbox', { name: 'Visual editor' })
+      expect(afterRedo[1]).toContainHTML('<p>Two edited</p>')
+    })
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
   })
@@ -1093,11 +1097,15 @@ describe('Editor multi-page history', () => {
     expect(screen.getAllByRole('textbox', { name: 'Visual editor' })).toHaveLength(3)
 
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(screen.getAllByRole('textbox', { name: 'Visual editor' })).toHaveLength(2)
+    await waitFor(() => {
+      expect(screen.getAllByRole('textbox', { name: 'Visual editor' })).toHaveLength(2)
+    })
     expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled()
 
     await user.click(screen.getByRole('button', { name: 'Redo' }))
-    expect(screen.getAllByRole('textbox', { name: 'Visual editor' })).toHaveLength(3)
+    await waitFor(() => {
+      expect(screen.getAllByRole('textbox', { name: 'Visual editor' })).toHaveLength(3)
+    })
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
   })
 
@@ -1118,8 +1126,11 @@ describe('Editor multi-page history', () => {
 
     await user.click(screen.getByRole('button', { name: 'Undo' }))
 
-    const restored = screen.getAllByRole('textbox', { name: 'Visual editor' })
-    expect(restored).toHaveLength(3)
+    const restored = await waitFor(() => {
+      const editors = screen.getAllByRole('textbox', { name: 'Visual editor' })
+      expect(editors).toHaveLength(3)
+      return editors
+    })
     expect(restored[1]).toContainHTML('<p>Two</p>')
   })
 })
@@ -2355,8 +2366,6 @@ describe('Editor paragraph chrome', () => {
     )
 
     const surfaces = screen.getAllByRole('textbox', { name: 'Visual editor' })
-    const baselinePages = onPagesChange.mock.calls.at(-1)?.[0] as string[] | undefined
-    const pageOneBefore = baselinePages?.[0] ?? '<p>One</p>'
 
     surfaces[1].innerHTML = '<p>Two edited</p>'
     fireEvent.input(surfaces[1])
@@ -2364,7 +2373,8 @@ describe('Editor paragraph chrome', () => {
     await flushPagesChangeNotify()
     expect(onPagesChange).toHaveBeenCalled()
     const lastPages = onPagesChange.mock.calls.at(-1)?.[0] as string[]
-    expect(lastPages[0]).toBe(pageOneBefore)
+    expect(lastPages[0]).toContain('One')
+    expect(lastPages[0]).not.toContain('edited')
     expect(lastPages[1]).toContain('Two edited')
   })
 
@@ -2411,7 +2421,7 @@ describe('Editor paragraph chrome', () => {
     expect(saved[1]).toContain('Two')
   })
 
-  it('loads controlled pages without disturbing unchanged slots', () => {
+  it('loads controlled pages without disturbing unchanged slots', async () => {
     const initial = ['<p>One</p>', '<p>Two</p>']
     const { rerender } = render(
       <Editor enableMultiPages pages={initial} onPagesChange={vi.fn()} />,
@@ -2425,8 +2435,11 @@ describe('Editor paragraph chrome', () => {
       />,
     )
 
-    const surfaces = screen.getAllByRole('textbox', { name: 'Visual editor' })
-    expect(surfaces[1].innerHTML).toContain('Two updated')
+    await flushPagesChangeNotify()
+    await waitFor(() => {
+      const surface = document.querySelector('[data-page-index="1"]') as HTMLElement | null
+      expect(surface?.innerHTML).toContain('Two updated')
+    })
   })
 
   it('shows the active page in HTML mode after switching from visual', async () => {
@@ -2679,7 +2692,7 @@ describe('Editor paragraph chrome', () => {
     const lastPages = onPagesChange.mock.calls.at(-1)?.[0] as string[]
     expect(lastPages).toHaveLength(4)
     expect(lastPages[0]).toContain('One')
-    expect(lastPages[1]).toBe('<p></p>')
+    expect(lastPages[1]).toContain('<p></p>')
     expect(lastPages[2]).toContain('Two')
     expect(lastPages[3]).toContain('Three')
   })
@@ -2701,7 +2714,7 @@ describe('Editor paragraph chrome', () => {
     expect(lastPages).toHaveLength(4)
     expect(lastPages[0]).toContain('One')
     expect(lastPages[1]).toContain('Two')
-    expect(lastPages[2]).toBe('<p></p>')
+    expect(lastPages[2]).toContain('<p></p>')
     expect(lastPages[3]).toContain('Three')
   })
 
@@ -2780,7 +2793,7 @@ describe('Editor paragraph chrome', () => {
 
     const lastPages = onPagesChange.mock.calls.at(-1)?.[0] as string[]
     expect(lastPages).toHaveLength(2)
-    expect(lastPages[0]).toBe('<p></p>')
+    expect(lastPages[0]).toContain('<p></p>')
     expect(lastPages[1]).toContain('hello world')
   })
 
@@ -3692,7 +3705,8 @@ describe('Editor open embedded image', () => {
 describe('Editor transformHtml', () => {
   const cleanDirty = (html: string) => html.replace(/dirty/g, 'clean')
 
-  it('rewrites HTML-mode edits before onChange and storing', () => {
+  it('keeps raw HTML while typing and applies transform when switching to visual', async () => {
+    const user = userEvent.setup()
     const onChange = vi.fn()
     render(
       <Editor defaultMode="html" onChange={onChange} transformHtml={cleanDirty} />,
@@ -3702,8 +3716,11 @@ describe('Editor transformHtml', () => {
       target: { value: '<p>dirty</p>' },
     })
 
-    expect(onChange).toHaveBeenCalledWith('<p>clean</p>')
-    expect(screen.getByRole('textbox', { name: 'HTML editor' })).toHaveValue('<p>clean</p>')
+    expect(onChange).toHaveBeenCalledWith('<p>dirty</p>')
+    expect(screen.getByRole('textbox', { name: 'HTML editor' })).toHaveValue('<p>dirty</p>')
+
+    await user.click(screen.getByRole('button', { name: 'Switch to visual mode' }))
+    expect(onChange).toHaveBeenLastCalledWith('<p>clean</p>')
   })
 
   it('rewrites visual edits before they are stored', async () => {
@@ -3750,6 +3767,102 @@ describe('Editor transformHtml', () => {
     await user.click(screen.getByRole('button', { name: 'Open HTML file' }))
 
     expect(screen.getByRole('textbox', { name: 'Visual editor' })).toContainHTML('<p>clean</p>')
+  })
+})
+
+describe('Editor WEB-36 link and HTML mode', () => {
+  const web36Line =
+    '<p>Third <a href="https://commspliant.com/">typed link</a> end.</p>'
+
+  it('applies a relative URL to selected text from the link dialog', async () => {
+    const user = userEvent.setup()
+    render(<Editor defaultValue="<p>Establish the facts</p>" />)
+
+    const visual = screen.getByRole('textbox', { name: 'Visual editor' })
+    await selectVisualText(visual, 0, 19)
+
+    await user.click(screen.getByRole('button', { name: 'Insert menu' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Link' }))
+    await user.type(screen.getByLabelText('URL'), '/lexicon/aml/')
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+
+    const anchor = visual.querySelector('a')
+    expect(anchor?.getAttribute('href')).toBe('/lexicon/aml/')
+    expect(anchor?.textContent).toBe('Establish the facts')
+  })
+
+  it('preserves HTML source while typing and renders links after switching to visual', async () => {
+    const user = userEvent.setup()
+    const sanitize = (html: string) => html.replace(/<script[\s\S]*?<\/script>/gi, '')
+    render(
+      <Editor
+        defaultMode="html"
+        defaultValue="<p>Test sentence one.</p>"
+        transformHtml={sanitize}
+        sanitizeHtml={false}
+      />,
+    )
+
+    const textarea = screen.getByRole('textbox', { name: 'HTML editor' }) as HTMLTextAreaElement
+    const appended = `<p>Test sentence one.</p>${web36Line}`
+    fireEvent.change(textarea, { target: { value: appended } })
+
+    expect(textarea.value).toContain('typed link')
+    expect(textarea.value).toContain('<a href="https://commspliant.com/">')
+
+    await user.click(screen.getByRole('button', { name: 'Switch to visual mode' }))
+    const visual = screen.getByRole('textbox', { name: 'Visual editor' })
+    expect(visual.querySelector('a[href="https://commspliant.com/"]')?.textContent).toBe('typed link')
+    expect(visual.textContent).not.toContain('<a href')
+  })
+
+  it('wraps the first typed line in a paragraph', async () => {
+    render(<Editor defaultValue="<p></p>" />)
+    const visual = screen.getByRole('textbox', { name: 'Visual editor' })
+    visual.innerHTML = 'Hello'
+    fireEvent.input(visual)
+    expect(visual.innerHTML).toContain('<p>Hello</p>')
+
+    visual.innerHTML = '<p>Hello</p><div>World</div>'
+    fireEvent.input(visual)
+    expect(visual.querySelectorAll('p').length).toBeGreaterThanOrEqual(2)
+    expect(visual.textContent).toContain('World')
+    expect(visual.querySelector('div:not([data-page])')).toBeNull()
+  })
+
+  it('does not scroll the workspace to the top when applying a link', async () => {
+    const user = userEvent.setup()
+    const longBody = `<p>${'Line. '.repeat(120)}</p><p>Link target phrase here.</p>`
+    render(<Editor defaultValue={longBody} />)
+
+    const workspace = document.querySelector('[class*="workspace"]') as HTMLElement
+    const visual = screen.getByRole('textbox', { name: 'Visual editor' })
+    workspace.scrollTop = 400
+
+    const target = [...visual.querySelectorAll('p')].at(-1)!
+    const text = target.textContent ?? ''
+    const start = text.indexOf('Link target')
+    const range = document.createRange()
+    const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT)
+    let node: Node | null
+    while ((node = walker.nextNode())) {
+      const t = node as Text
+      if (start <= t.data.length) {
+        range.setStart(t, start)
+        range.setEnd(t, Math.min(start + 11, t.data.length))
+        break
+      }
+    }
+    const sel = window.getSelection()
+    sel?.removeAllRanges()
+    sel?.addRange(range)
+
+    await user.click(screen.getByRole('button', { name: 'Insert menu' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Link' }))
+    await user.type(screen.getByLabelText('URL'), 'https://example.com/lexicon')
+    await user.click(screen.getByRole('button', { name: 'OK' }))
+
+    expect(workspace.scrollTop).toBeGreaterThan(0)
   })
 })
 

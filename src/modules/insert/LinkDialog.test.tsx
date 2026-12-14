@@ -10,6 +10,8 @@ function renderDialog(overrides: Partial<LinkDialogProps> = {}) {
     open: true,
     tab: 'link',
     href: '',
+    linkText: '',
+    selectionCollapsed: true,
     title: '',
     targetBlank: false,
     textDecorationNone: false,
@@ -39,6 +41,7 @@ describe('LinkDialog', () => {
 
     expect(screen.getByRole('button', { name: 'OK' })).toBeDisabled()
     await user.type(screen.getByLabelText('URL'), 'https://example.com')
+    await user.type(screen.getByLabelText('Link text'), 'Read more')
     await user.type(screen.getByLabelText('Title'), 'Example')
     await user.click(screen.getByRole('checkbox', { name: 'Open in a new tab' }))
     await user.click(screen.getByRole('checkbox', { name: 'No underline' }))
@@ -47,6 +50,7 @@ describe('LinkDialog', () => {
     expect(onApply).toHaveBeenCalledWith(
       defaultLinkAttrs({
         href: 'https://example.com',
+        linkText: 'Read more',
         title: 'Example',
         targetBlank: true,
         textDecorationNone: true,
@@ -57,7 +61,12 @@ describe('LinkDialog', () => {
   it('applies a hover color on OK', async () => {
     const user = userEvent.setup()
     const onApply = vi.fn()
-    renderDialog({ href: 'https://example.com', onApply })
+    renderDialog({
+      href: 'https://example.com',
+      linkText: 'Example',
+      selectionCollapsed: false,
+      onApply,
+    })
 
     await user.click(screen.getByRole('button', { name: 'Hover color' }))
     await user.click(screen.getByRole('option', { name: '#ff0000' }))
@@ -66,6 +75,7 @@ describe('LinkDialog', () => {
     expect(onApply).toHaveBeenCalledWith(
       defaultLinkAttrs({
         href: 'https://example.com',
+        linkText: 'Example',
         hoverMode: 'color',
         hoverColor: '#ff0000',
       }),
@@ -75,7 +85,12 @@ describe('LinkDialog', () => {
   it('switches to HTML hover mode and applies custom markup', async () => {
     const user = userEvent.setup()
     const onApply = vi.fn()
-    renderDialog({ href: 'https://example.com', onApply })
+    renderDialog({
+      href: 'https://example.com',
+      linkText: 'Example',
+      selectionCollapsed: false,
+      onApply,
+    })
 
     await user.click(screen.getByRole('button', { name: 'HTML', pressed: false }))
     await user.type(screen.getByLabelText('Custom hover HTML'), '<em>Tip</em>')
@@ -84,6 +99,7 @@ describe('LinkDialog', () => {
     expect(onApply).toHaveBeenCalledWith(
       defaultLinkAttrs({
         href: 'https://example.com',
+        linkText: 'Example',
         hoverMode: 'html',
         hoverHtml: '<em>Tip</em>',
       }),

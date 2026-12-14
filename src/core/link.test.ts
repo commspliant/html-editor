@@ -83,16 +83,29 @@ describe('applyLinkInDocument', () => {
     expect(anchor?.textContent).toBe('Hello world')
   })
 
-  it('inserts the href as visible text when the caret is collapsed', () => {
+  it('inserts link text at a collapsed caret when linkText is provided', () => {
     const el = mountVisual('<p>Hello</p>')
     selectOffsets(el, 5, 5)
 
-    expect(applyLinkInDocument(el, defaultLinkAttrs({ href: 'https://example.com' }))).toBe(true)
+    expect(
+      applyLinkInDocument(
+        el,
+        defaultLinkAttrs({ href: 'https://example.com', linkText: 'Example' }),
+      ),
+    ).toBe(true)
 
     const anchor = el.querySelector('a')
     expect(anchor?.getAttribute('href')).toBe('https://example.com')
-    expect(anchor?.textContent).toBe('https://example.com')
-    expect(el.textContent).toBe('Hellohttps://example.com')
+    expect(anchor?.textContent).toBe('Example')
+    expect(el.textContent).toBe('HelloExample')
+  })
+
+  it('does not insert a link at a collapsed caret without link text', () => {
+    const el = mountVisual('<p>Hello</p>')
+    selectOffsets(el, 5, 5)
+
+    expect(applyLinkInDocument(el, defaultLinkAttrs({ href: 'https://example.com' }))).toBe(false)
+    expect(el.querySelector('a')).toBeNull()
   })
 
   it('updates an existing link instead of nesting', () => {
@@ -218,16 +231,31 @@ describe('applyLinkInDocument', () => {
     expect(el.querySelector('a')).toBeNull()
   })
 
-  it('accepts http, https, mailto, tel, and hash hrefs', () => {
+  it('accepts http, https, mailto, tel, hash, and relative hrefs', () => {
     expect(validateLinkHref('https://example.com')).toBe(true)
     expect(validateLinkHref('http://example.com')).toBe(true)
     expect(validateLinkHref('mailto:a@example.com')).toBe(true)
     expect(validateLinkHref('tel:+15551212')).toBe(true)
     expect(validateLinkHref('#section-1')).toBe(true)
+    expect(validateLinkHref('/lexicon/aml/')).toBe(true)
+    expect(validateLinkHref('/lexicon/kyc/?q=1#section')).toBe(true)
+    expect(validateLinkHref('./page')).toBe(true)
+    expect(validateLinkHref('../page')).toBe(true)
+    expect(validateLinkHref('lexicon/kyc/')).toBe(true)
     expect(validateLinkHref('javascript:alert(1)')).toBe(false)
     expect(validateLinkHref('vbscript:msgbox(1)')).toBe(false)
     expect(validateLinkHref('data:text/html,x')).toBe(false)
     expect(validateLinkHref('ftp://example.com')).toBe(false)
+    expect(validateLinkHref('//evil.example/')).toBe(false)
+  })
+
+  it('wraps selected text with a relative href', () => {
+    const el = mountVisual('<p>Hello world</p>')
+    selectOffsets(el, 0, 5)
+
+    expect(applyLinkInDocument(el, defaultLinkAttrs({ href: '/lexicon/aml/' }))).toBe(true)
+    expect(el.querySelector('a')?.getAttribute('href')).toBe('/lexicon/aml/')
+    expect(el.querySelector('a')?.textContent).toBe('Hello')
   })
 
   it('links to a bookmark with a hash href', () => {

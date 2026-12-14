@@ -93,6 +93,7 @@ export function usePageStore({
   )
   const dirtyPagesRef = useRef(new Set<number>())
   const propPagesRef = useRef(pagesProp)
+  const prevNormalizedPropRef = useRef<readonly string[] | undefined>(normalizedProp)
 
   useEffect(() => {
     if (!enabled || !isControlled || normalizedProp === undefined) return
@@ -120,6 +121,15 @@ export function usePageStore({
   const pages = useMemo(() => {
     if (!enabled) return []
     if (isControlled && normalizedProp !== undefined) {
+      const prevNormalized = prevNormalizedPropRef.current
+      if (prevNormalized !== undefined && prevNormalized.length === normalizedProp.length) {
+        normalizedProp.forEach((page, index) => {
+          if (page !== prevNormalized[index]) {
+            dirtyPagesRef.current.delete(index)
+          }
+        })
+      }
+      prevNormalizedPropRef.current = normalizedProp
       const incoming = protectDirtyPagesFromProp(
         controlledCacheRef.current,
         normalizedProp,

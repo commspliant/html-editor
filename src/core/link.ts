@@ -11,6 +11,8 @@ export type LinkHoverMode = 'color' | 'html'
 
 export type LinkAttrs = {
   href: string
+  /** Visible anchor text when inserting at a collapsed caret or replacing selection. */
+  linkText?: string
   title: string
   targetBlank: boolean
   textDecorationNone: boolean
@@ -32,10 +34,24 @@ const SAFE_CSS_COLOR =
   /^(#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*(?:0|0?\.\d+|1))?\s*\))$/
 
 
+function hasAbsoluteOrCustomScheme(href: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href)
+}
+
+function isSafeRelativeHref(href: string): boolean {
+  if (href.startsWith('//')) return false
+  if (href.startsWith('/')) return true
+  if (href.startsWith('./') || href.startsWith('../')) return true
+  if (hasAbsoluteOrCustomScheme(href)) return false
+  if (href.startsWith('#')) return false
+  return /^[\w./?#%&=\-+~@:[\]]+$/.test(href)
+}
+
 export function validateLinkHref(href: string): boolean {
   const trimmed = href.trim()
   if (!trimmed || isDangerousUri(trimmed)) return false
   if (trimmed.startsWith('#')) return true
+  if (isSafeRelativeHref(trimmed)) return true
   try {
     const url = new URL(trimmed)
     return (
@@ -188,6 +204,17 @@ function wrapRangeInLink(root: HTMLElement, range: Range, attrs: LinkAttrs): boo
 
   const anchor = document.createElement('a')
   applyLinkAttrs(anchor, attrs)
+  const replacementText = attrs.linkText?.trim()
+  if (replacementText !== undefined && replacementText !== live.toString()) {
+    live.deleteContents()
+    anchor.textContent = replacementText
+    live.insertNode(anchor)
+    live.setStartAfter(anchor)
+    live.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(live)
+    return true
+  }
   try {
     live.surroundContents(anchor)
     return true
@@ -201,9 +228,11 @@ function wrapRangeInLink(root: HTMLElement, range: Range, attrs: LinkAttrs): boo
 }
 
 function insertLinkAtCaret(range: Range, attrs: LinkAttrs): boolean {
+  const text = attrs.linkText?.trim()
+  if (!text) return false
   const anchor = document.createElement('a')
   applyLinkAttrs(anchor, attrs)
-  anchor.textContent = attrs.href
+  anchor.textContent = text
   range.insertNode(anchor)
   range.setStartAfter(anchor)
   range.collapse(true)
@@ -227,6 +256,10 @@ export function applyLinkInDocument(root: HTMLElement, attrs: LinkAttrs): boolea
   const endAnchor = closestHrefAnchor(root, range.endContainer)
   if (startAnchor && startAnchor === endAnchor) {
     applyLinkAttrs(startAnchor, next)
+    const replacementText = next.linkText?.trim()
+    if (replacementText && startAnchor.textContent !== replacementText) {
+      startAnchor.textContent = replacementText
+    }
     return true
   }
 
